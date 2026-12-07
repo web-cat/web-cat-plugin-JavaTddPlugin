@@ -7,19 +7,21 @@
   <property environment="env"/>
 
   <property name="tempdir" value="local_tmp"/>
+  <property name="student.jvm"          value="${pluginHome}/student_java.sh"/>
+  <property name="studentHome"          value="${pluginHome}"/>
   <property name="assignmentClassDir"   value="${pluginHome}/empty"/>
   <property name="assignmentClassFiles" value="${pluginHome}/empty"/>
   <property name="referenceImplementationClassDir"  value="${pluginHome}/empty"/>
   <property name="referenceImplementationClassFiles"  value="${pluginHome}/empty"/>
   <property name="checkstyleConfigFile"
             value="${pluginHome}/checkstyle.xml"/>
-  <property name="jacoco.db"            value="${resultDir}/jacoco.db"/>
-  <property name="defaultJars"          value="${pluginHome}/defaultJars"/>
-  <property name="zoltarJars"           value="${pluginHome}/gzoltar"/>
+  <property name="jacoco.db"            value="${studentOutDir}/jacoco.db"/>
+  <property name="defaultJars"          value="${studentHome}/defaultJars"/>
+  <property name="zoltarJars"           value="${studentHome}/gzoltar"/>
   <property name="enableAssertions"     value="-ea"/>
   <property name="enscriptStyle"        value="msvc"/>
   <property name="instr.results.dir"    value="${resultDir}/instr.results"/>
-  <property name="instructorBuild"      value="${resultDir}/instructorbin"/>
+  <property name="instructorBuild"      value="${studentDir}/instructorbin"/>
   <property name="instructorClassDir"   value="${pluginHome}/empty"/>
   <property name="instructorClassFiles" value="${pluginHome}/empty"/>
   <property name="javaPolicyFile"       value="${pluginHome}/java.policy"/>
@@ -28,7 +30,7 @@
   <property name="pmdConfigFile"        value="${pluginHome}/pmd.xml"/>
   <property name="psfile"               value="${resultDir}/${userName}.ps"/>
   <property name="security.manager"     value="java.security.manager"/>
-  <property name="studentBuild"         value="${resultDir}/studentbin"/>
+  <property name="studentBuild"         value="${studentDir}/studentbin"/>
   <property name="student.results.dir"  value="${resultDir}/student.results"/>
   <property name="publicDir"            value="${resultDir}/public"/>
   <property name="diagrams.dir"         value="${publicDir}/diagrams"/>
@@ -62,7 +64,7 @@
   <property name="pmd.java.version" value="1.7"/>
 
   <!-- These are for test case validation -->
-  <property name="validateBuild"          value="${resultDir}/validatebin"/>
+  <property name="validateBuild"          value="${studentDir}/validatebin"/>
   <property name="validate.results.dir"   value="${resultDir}/validate.results"/>
   <!-- Case in test platforms separate into two patterns -->
   <property name="studentTestCasePattern" value="**/*Test.java **/*Tests.java"/>
@@ -86,8 +88,8 @@
   </condition>
 
   <path id="instructor.classpath">
-    <pathelement location="${pluginHome}/JavaTddPluginSupport.jar"/>
-    <fileset dir="${pluginHome}">
+    <pathelement location="${studentHome}/JavaTddPluginSupport.jar"/>
+    <fileset dir="${studentHome}">
       <include name="*.jar"/>
       <exclude name="JavaTddPluginSupport.jar"/>
     </fileset>
@@ -103,14 +105,14 @@
     <fileset dir="${defaultJars}">
       <include name="**/*.jar"/>
     </fileset>
-    <fileset dir="${pluginHome}/jacoco" includes="jacocoagent.jar"/>
+    <fileset dir="${studentHome}/jacoco" includes="jacocoagent.jar"/>
     <pathelement location="${studentBuild}.raw"/>
     <pathelement location="${basedir}"/>
   </path>
 
   <path id="student.classpath.base">
-    <pathelement location="${pluginHome}/JavaTddPluginSupport.jar"/>
-    <fileset dir="${pluginHome}">
+    <pathelement location="${studentHome}/JavaTddPluginSupport.jar"/>
+    <fileset dir="${studentHome}">
       <include name="*.jar"/>
       <exclude name="JavaTddPluginSupport.jar"/>
     </fileset>
@@ -125,7 +127,7 @@
     <fileset dir="${defaultJars}">
       <include name="**/*.jar"/>
     </fileset>
-    <fileset dir="${pluginHome}/jacoco" includes="jacocoagent.jar"/>
+    <fileset dir="${studentHome}/jacoco" includes="jacocoagent.jar"/>
     <pathelement location="${basedir}"/>
   </path>
 
@@ -138,8 +140,8 @@
   </pathconvert>
 
   <path id="validate.classpath.base">
-    <pathelement location="${pluginHome}/JavaTddPluginSupport.jar"/>
-    <fileset dir="${pluginHome}">
+    <pathelement location="${studentHome}/JavaTddPluginSupport.jar"/>
+    <fileset dir="${studentHome}">
       <include name="*.jar"/>
       <exclude name="JavaTddPluginSupport.jar"/>
     </fileset>
@@ -154,7 +156,7 @@
     <fileset dir="${defaultJars}">
       <include name="**/*.jar"/>
     </fileset>
-    <fileset dir="${pluginHome}/jacoco" includes="jacocoagent.jar"/>
+    <fileset dir="${studentHome}/jacoco" includes="jacocoagent.jar"/>
     <pathelement location="${basedir}"/>
     <pathelement location="${ref.impl.filtered.dir}"/>
   </path>
@@ -213,6 +215,18 @@
   <!-- ============================================================
        Individual targets
        ============================================================ -->
+
+  <macrodef name="student.collect">
+    <attribute name="names"/>
+    <sequential>
+      <exec executable="sh" dir="${studentOutDir}">
+        <arg value="-c"/>
+        <arg value='cp -RP "$@" "$0" 2>/dev/null; find "$0" "${basedir}" ! -type f ! -type d -delete; true'/>
+        <arg value="${resultDir}"/>
+        <arg line="@{names}"/>
+      </exec>
+    </sequential>
+  </macrodef>
 
   <target name="debug.output" if="isDebugging">
     <condition property="printable.path" value="${env.Path}" else="${env.PATH}">
@@ -339,7 +353,10 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
             depends="compile.instructor.tests"
         description="runs all instructor-provided tests">
     <mkdir dir="${instr.results.dir}"/>
+    <mkdir dir="${studentOutDir}/instr.results"/>
+    <chmod file="${studentOutDir}/instr.results" perm="g+w" type="dir"/>
     <junit printsummary="off"
+           jvm="${student.jvm}"
            haltonerror="no"
            haltonfailure="no"
            filtertrace="no"
@@ -349,7 +366,6 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <classpath refid="instructor.classpath"/>
       <jvmarg value="${enableAssertions}"/>
       <jvmarg value="-Djava.io.tmpdir=${tempdir}"/>
-      <jvmarg value="-D${security.manager}"/>
       <!--jvmarg value="-Dabbot.robot.verify=false"/-->
       <jvmarg value="-Dabbot.robot.mode=awt"/>
       <!--jvmarg value="-Dabbot.robot.event_post_delay=200"/>
@@ -367,14 +383,14 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <jvmarg value="-Dstudent.TestCase.trimStackTraces=false"/>
       <jvmarg value="-Xms128m"/>
       <jvmarg value="-Xmx512m"/>
-      <jvmarg value="-XX:ErrorFile=${resultDir}/instr-jvm-error.log"/>
+      <jvmarg value="-XX:ErrorFile=${studentOutDir}/instr-jvm-error.log"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.ceiling=${student.testingsupport.junit4.AdaptiveTimeout.ceiling}"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.maximum=${student.testingsupport.junit4.AdaptiveTimeout.maximum}"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.minimum=${student.testingsupport.junit4.AdaptiveTimeout.minimum}"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.threshold=${student.testingsupport.junit4.AdaptiveTimeout.threshold}"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.rampup=${student.testingsupport.junit4.AdaptiveTimeout.rampup}"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.rampdown=${student.testingsupport.junit4.AdaptiveTimeout.rampdown}"/>
-      <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.logfile=${resultDir}/instr-timeout.csv"/>
+      <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.logfile=${studentOutDir}/instr-timeout.csv"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.user=${userInstitution},${semester},${course},${CRN},${assignment},${userName},${submissionNo}"/>
       <formatter
         classname="net.sf.webcat.plugins.javatddplugin.HintingJUnitResultFormatter"
@@ -385,13 +401,14 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <formatter
         classname="net.sf.webcat.plugins.javatddplugin.OutputCaptureJUnitResultFormatter"
         extension="-out.txt"/>
-      <batchtest todir="${instr.results.dir}">
+      <batchtest todir="${studentOutDir}/instr.results">
         <fileset dir="${instructorBuild}"
                  casesensitive="false"
                  includes="${refTestClassPattern}"
                  excludes="${refTestClassExclusionPattern}"/>
       </batchtest>
     </junit>
+    <student.collect names="instr.results instr-timeout.csv instr-jvm-error.log"/>
     <concat destfile="${resultDir}/instr.inc">
       <fileset dir="${instr.results.dir}"
                includes="*.inc"
@@ -415,7 +432,10 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
     	  depends="instrument.code"
           description="runs all student tests">
     <mkdir dir="${student.results.dir}"/>
+    <mkdir dir="${studentOutDir}/student.results"/>
+    <chmod file="${studentOutDir}/student.results" perm="g+w" type="dir"/>
     <junit printsummary="off"
+           jvm="${student.jvm}"
            haltonerror="no"
            haltonfailure="no"
            fork="yes"
@@ -424,7 +444,6 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <classpath refid="student.instrumented.classpath"/>
       <jvmarg value="${enableAssertions}"/>
       <jvmarg value="-Djava.io.tmpdir=${tempdir}"/>
-      <jvmarg value="-D${security.manager}"/>
         <!--jvmarg value="-Dabbot.robot.verify=false"/-->
         <jvmarg value="-Dabbot.robot.mode=awt"/>
         <!--jvmarg value="-Dabbot.robot.event_post_delay=200"/>
@@ -444,11 +463,11 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.threshold=${student.testingsupport.junit4.AdaptiveTimeout.threshold}"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.rampup=${student.testingsupport.junit4.AdaptiveTimeout.rampup}"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.rampdown=${student.testingsupport.junit4.AdaptiveTimeout.rampdown}"/>
-      <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.logfile=${resultDir}/student-timeout.csv"/>
+      <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.logfile=${studentOutDir}/student-timeout.csv"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.user=${userInstitution},${semester},${course},${CRN},${assignment},${userName},${submissionNo}"/>
       <jvmarg value="-Xms128m"/>
       <jvmarg value="-Xmx512m"/>
-      <jvmarg value="-XX:ErrorFile=${resultDir}/student-jvm-error.log"/>
+      <jvmarg value="-XX:ErrorFile=${studentOutDir}/student-jvm-error.log"/>
       <sysproperty key="jacoco-agent.destfile" file="${jacoco.db}"/>
       <formatter
         classname="net.sf.webcat.plugins.javatddplugin.PlistJUnitResultFormatter"
@@ -459,13 +478,14 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <formatter
         classname="net.sf.webcat.plugins.javatddplugin.OutputCaptureJUnitResultFormatter"
         extension="-out.txt"/>
-      <batchtest todir="${student.results.dir}">
+      <batchtest todir="${studentOutDir}/student.results">
         <fileset dir="${studentBuild}"
                  casesensitive="false"
                  includes="${studentTestClassPattern}"
                  excludes="${studentTestClassExclusionPattern}"/>
       </batchtest>
     </junit>
+    <student.collect names="student.results student-timeout.csv student-jvm-error.log"/>
     <concat destfile="${resultDir}/student.inc">
       <fileset dir="${student.results.dir}"
                includes="*.inc"
@@ -491,7 +511,7 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
 
 
   <property name="ref.impl.unpacked.dir" value="${resultDir}/ref-impl-unpacked"/>
-  <property name="ref.impl.filtered.dir" value="${resultDir}/ref-impl-filtered"/>
+  <property name="ref.impl.filtered.dir" value="${studentDir}/ref-impl-filtered"/>
 
   <target name="prepare.reference.implementation" if="enableTestCaseValidation">
     <delete dir="${ref.impl.unpacked.dir}"/>
@@ -513,8 +533,11 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
           description="runs all student tests against reference implementation"
           if="enableTestCaseValidation">
     <mkdir dir="${validate.results.dir}"/>
+    <mkdir dir="${studentOutDir}/validate.results"/>
+    <chmod file="${studentOutDir}/validate.results" perm="g+w" type="dir"/>
     <mkdir dir="${validateBuild}"/>
     <junit printsummary="off"
+           jvm="${student.jvm}"
             haltonerror="no"
             haltonfailure="no"
             fork="yes"
@@ -523,7 +546,6 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <classpath refid="validate.classpath"/>
       <jvmarg value="${enableAssertions}"/>
       <jvmarg value="-Djava.io.tmpdir=${tempdir}"/>
-      <jvmarg value="-D${security.manager}"/>
         <!--jvmarg value="-Dabbot.robot.verify=false"/-->
         <jvmarg value="-Dabbot.robot.mode=awt"/>
         <!--jvmarg value="-Dabbot.robot.event_post_delay=200"/>
@@ -544,11 +566,11 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.threshold=${student.testingsupport.junit4.AdaptiveTimeout.threshold}"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.rampup=${student.testingsupport.junit4.AdaptiveTimeout.rampup}"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.rampdown=${student.testingsupport.junit4.AdaptiveTimeout.rampdown}"/>
-      <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.logfile=${resultDir}/validate-timeout.csv"/>
+      <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.logfile=${studentOutDir}/validate-timeout.csv"/>
       <jvmarg value="-Dstudent.testingsupport.junit4.AdaptiveTimeout.user=${userInstitution},${semester},${course},${CRN},${assignment},${userName},${submissionNo}"/>
       <jvmarg value="-Xms128m"/>
       <jvmarg value="-Xmx512m"/>
-      <jvmarg value="-XX:ErrorFile=${resultDir}/validate-jvm-error.log"/>
+      <jvmarg value="-XX:ErrorFile=${studentOutDir}/validate-jvm-error.log"/>
       <sysproperty key="jacoco-agent.destfile" file="${jacoco.db}"/>
       <formatter
         classname="net.sf.webcat.plugins.javatddplugin.ValidationPlistJUnitResultFormatter"
@@ -559,13 +581,14 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <formatter
         classname="net.sf.webcat.plugins.javatddplugin.OutputCaptureJUnitResultFormatter"
         extension="-out.txt"/>
-      <batchtest todir="${validate.results.dir}">
+      <batchtest todir="${studentOutDir}/validate.results">
         <fileset dir="${validateBuild}"
                   casesensitive="false"
                   includes="${studentTestClassPattern}"
                   excludes="${studentTestClassExclusionPattern}"/>
       </batchtest>
     </junit>
+    <student.collect names="validate.results validate-timeout.csv validate-jvm-error.log"/>
     <concat destfile="${resultDir}/validate.inc">
       <fileset dir="${validate.results.dir}"
                 includes="*.inc"
@@ -642,7 +665,8 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       property="student.test.files.list"
       refid="student.test.files"/>
     -->
-    <java fork="true" classname="org.webcat.plugins.javatddplugin.ZoltarTest">
+    <java fork="true" jvm="${student.jvm}"
+          classname="org.webcat.plugins.javatddplugin.ZoltarTest">
       <assertions enablesystemassertions="true"/>
       <classpath refid="zoltar.classpath"/>
       <jvmarg value="-Xms128m"/>
@@ -663,14 +687,15 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
       <sysproperty key="student.testingsupport.junit4.AdaptiveTimeout.rampdown"
         value="${student.testingsupport.junit4.AdaptiveTimeout.rampdown}"/>
 
-      <sysproperty key="gzoltar.xml.output" value="${resultDir}/gzoltar.xml"/>
-      <sysproperty key="gzoltar.csv.output" value="${resultDir}/gzoltar.csv"/>
+      <sysproperty key="gzoltar.xml.output" value="${studentOutDir}/gzoltar.xml"/>
+      <sysproperty key="gzoltar.csv.output" value="${studentOutDir}/gzoltar.csv"/>
       <sysproperty key="gzoltar.student.pid"
         value="${userInstitution},${semester},${course},${CRN},${assignment},${userName},${submissionNo}"/>
       <sysproperty key="gzoltar.student.bin" value="${studentBuild}.raw"/>
       <sysproperty key="gzoltar.tests.dir" value="${instructorBuild}"/>
       <sysproperty key="gzoltar.libs" value="${toString:student.classpath}"/>
     </java>
+    <student.collect names="gzoltar.xml gzoltar.csv"/>
 
     <java classname="org.webcat.plugins.javatddplugin.ZoltarHeatmap">
       <assertions enablesystemassertions="true"/>
@@ -753,7 +778,7 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
                 failOnViolation="false">
       <classpath refid="checkstyle.classpath"/>
       <formatter type="xml" toFile="${resultDir}/checkstyle_report.xml"/>
-      <fileset dir="${basedir}"
+      <fileset dir="${basedir}" followsymlinks="false"
                casesensitive="false"
                includes="${staticAnalysisSrcPattern}"
                excludes="${staticAnalysisSrcExclusionPattern}"/>
@@ -775,7 +800,7 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
     >
       <sourceLanguage name="java" version="${pmd.java.version}"/>      <auxclasspath refid="student.classpath"/>
       <formatter type="xml" toFile="${resultDir}/pmd_report.xml"/>
-      <fileset dir="${basedir}"
+      <fileset dir="${basedir}" followsymlinks="false"
                casesensitive="false"
                includes="${staticAnalysisSrcPattern}"
                excludes="${staticAnalysisSrcExclusionPattern}"/>
@@ -807,12 +832,13 @@ staticAnalysisSrcExclusionPattern = ${staticAnalysisSrcExclusionPattern}
 
 
   <taskdef name="httpmpost"
-    classname="net.sf.fikin.ant.httpclientanttask.AntMultipartPostMethod">
+    classname="net.sf.fikin.ant.httpclientanttask.AntMultipartPostMethod"
+    onerror="ignore">
     <classpath>
       <fileset dir="${pluginHome}/fikin" casesensitive="false">
         <include name="*.jar"/>
       </fileset>
-      <pathelement location="${pluginHome}/defaultJars/commons-codec-1.6.jar"/>
+      <pathelement location="${defaultJars}/commons-codec-1.6.jar"/>
     </classpath>
   </taskdef>
 

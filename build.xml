@@ -66,6 +66,7 @@
           value="http://web-cat.org/"/>
       </manifest>
       <fileset dir="src"/>
+      <fileset dir="student"/>
       <fileset dir="." includes="${ant.project.name}Support.jar"/>
     </jar>
   </target>
@@ -75,18 +76,18 @@
     <condition property="need.local.student.jar">
       <or>
         <not>
-          <available file="src/defaultJars/student.jar" />
+          <available file="student/defaultJars/student.jar" />
         </not>
       	<not>
       	  <uptodate srcfile="${local.student.jar.path}"
-      		targetfile="src/defaultJars/student.jar"/>
+      		targetfile="student/defaultJars/student.jar"/>
         </not>
       </or>
     </condition>
   </target>
   <target name="get.local.student.jar"
   	depends="check.local.student.jar" if="need.local.student.jar">
-    <copy overwrite="true" todir="src/defaultJars"
+    <copy overwrite="true" todir="student/defaultJars"
       file="${local.student.jar.path}"/>
   </target>
 
@@ -94,8 +95,8 @@
   <target name="build.java.jars"
     depends="init, get.local.student.jar"
     description="Build a distributable jar file for this plug-in">
-  	<delete file="src/${ant.project.name}Support.jar"/>
-    <jar destfile="src/${ant.project.name}Support.jar">
+  	<delete file="student/${ant.project.name}Support.jar"/>
+    <jar destfile="student/${ant.project.name}Support.jar">
       <manifest>
         <attribute name="Specification-Title"
           value="Web-CAT/JavaTddPlugin/Support/Internal"/>
@@ -105,7 +106,7 @@
           value="http://web-cat.sourceforge.net/"/>
       </manifest>
       <fileset dir="bin"/>
-      <zipfileset src="src/defaultJars/student.jar">
+      <zipfileset src="student/defaultJars/student.jar">
         <include name="student/*Test*.class"/>
         <include name="student/*Assert*.class"/>
         <include name="student/testingsupport/"/>
@@ -125,7 +126,7 @@
         <attribute name="Specification-Vendor"
           value="http://web-cat.sourceforge.net/"/>
       </manifest>
-      <zipfileset src="src/${ant.project.name}Support.jar">
+      <zipfileset src="student/${ant.project.name}Support.jar">
         <include name="**/*.class"/>
         <exclude name="net/sf/webcat/plugins/"/>
       </zipfileset>
@@ -154,7 +155,7 @@
         <fileset dir="/Users/edwards/eclipse/plugins/org.junit4_4.3.1">
           <include name="*.jar"/>
         </fileset>
-      	<pathelement location="src/defaultJars/student.jar"/>
+      	<pathelement location="student/defaultJars/student.jar"/>
       </classpath>
       <sourcepath>
         <dirset dir="." includes="java-src/"/>
