@@ -3,8 +3,8 @@ bin/
 webcat-support-*.*
 src/fikin/*.jar
 src/jacoco/*.jar
-src/defaultJars/*.jar
-src/JavaTddPluginSupport.jar
+student/defaultJars/*.jar
+student/JavaTddPluginSupport.jar
 src/junit-4.8.2.jar
 src/findbugs/README.txt
 src/findbugs/bin/

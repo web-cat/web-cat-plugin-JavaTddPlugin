@@ -16,6 +16,7 @@ use File::Copy;
 use File::Spec;
 use File::stat;
 use File::Glob qw (bsd_glob);
+use File::Temp qw(tempdir);
 use Proc::Background;
 use Web_CAT::Beautifier;
 use Web_CAT::Clover::Reformatter;
@@ -490,10 +491,32 @@ if (defined($ENV{JAVA_HOME}))
         . $Web_CAT::Utilities::PATH_SEPARATOR . $ENV{PATH};
 }
 
+my $studentDir = tempdir('student_XXXXXX', TMPDIR => 1);
+mkdir("$studentDir/out");
+system('chgrp', '-R', 'student', $studentDir) == 0
+    && chmod(0750, $studentDir) && chmod(02770, "$studentDir/out")
+    or die "Cannot give the student user access to '$studentDir'";
+$cfg->setProperty('studentDir', $studentDir);
+$cfg->setProperty('studentOutDir', "$studentDir/out");
+
+sub student_copy
+{
+    my ($path, $name) = @_;
+    my $dir = "$studentDir/$name";
+    mkdir($dir);
+    system('cp', '-R', $path, $dir) == 0
+        && system('chmod', '-R', 'go+rX', $dir) == 0
+        or die "Cannot copy '$path' for the student user";
+    return "$dir/" . basename($path);
+}
+
 # overide TMPDIR to keep temp files local
 $ENV{TMPDIR} = "${workingDir}/local_tmp";
 if (! -d "$ENV{TMPDIR}") { mkdir("$ENV{TMPDIR}"); }
+system('chgrp', 'student', $ENV{TMPDIR});
+chmod(0770, $ENV{TMPDIR});
 
+$ENV{ANT_HOME} = $cfg->getProperty('ANTForPlugins.ANT_HOME');
 die "ANT_HOME environment variable is not set! (Should come from ANTForPlugins)"
     if !defined($ENV{ANT_HOME});
 $ENV{PATH} =
@@ -542,7 +565,7 @@ my $useXvfb =
 $useXvfb = ($useXvfb =~ m/^(true|on|yes|y|1)$/i);
 if ($useXvfb)
 {
-    $ANT = 'xvfb-run -a -s "-c -screen 0 1280x1024x24" ' . $ANT;
+    $ANT = 'xvfb-run -a -s "-ac -c -screen 0 1280x1024x24" ' . $ANT;
 }
 my $allStudentTestsMustPass =
     $cfg->getProperty('allStudentTestsMustPass', 0);
@@ -790,7 +813,8 @@ setClassPatternIfNeeded('staticAnalysisExclude',
     my $jarFileOrDir = $cfg->getProperty('assignmentJar');
     if (defined $jarFileOrDir && $jarFileOrDir ne "")
     {
-        my $path = confirmExists($scriptData, $jarFileOrDir);
+        my $path = student_copy(
+            confirmExists($scriptData, $jarFileOrDir), 'assignmentJar');
         $cfg->setProperty('assignmentClassFiles', $path);
         if (-d $path)
         {
@@ -804,7 +828,8 @@ setClassPatternIfNeeded('staticAnalysisExclude',
     my $jarFileOrDir = $cfg->getProperty('classpathJar');
     if (defined $jarFileOrDir && $jarFileOrDir ne "")
     {
-        my $path = confirmExists($scriptData, $jarFileOrDir);
+        my $path = student_copy(
+            confirmExists($scriptData, $jarFileOrDir), 'classpathJar');
         $cfg->setProperty('instructorClassFiles', $path);
         if (-d $path)
         {
@@ -964,13 +989,13 @@ if ($debug)
     {
         my $lf = confirmExists($scriptData, $localFiles);
         print "localFiles = $lf\n" if $debug;
-        mkdir($resultDir . "/studentbin.raw");
+        mkdir($studentDir . "/studentbin.raw");
         if (-d $lf)
         {
             print "localFiles is a directory\n" if $debug;
             copyHere($lf, $lf);
             copyHere($lf, $lf, \@beautifierIgnoreFiles,
-                $resultDir . "/studentbin.raw");
+                $studentDir . "/studentbin.raw");
         }
         else
         {
@@ -980,8 +1005,11 @@ if ($debug)
             $base =~ s,/[^/]*$,,;
             copyHere($lf, $base);
             copyHere($lf, $base, \@beautifierIgnoreFiles,
-                $resultDir . "/studentbin.raw");
+                $studentDir . "/studentbin.raw");
         }
+        my @copied = map { basename($_) } (-d $lf ? bsd_glob("$lf/*") : $lf);
+        system('chgrp', '-R', 'student', @copied);
+        system('chmod', '-R', 'g+rwX', @copied);
     }
 }
 
